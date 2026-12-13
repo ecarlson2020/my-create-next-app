@@ -159,6 +159,21 @@ same way. So:
 
 ## Commands
 
+- On the Pi, `npm run deploy` and `npm run deploy-ui` merge live image
+  changes (admin uploads and deletions) with committed `public/images`
+  changes. Start with a clean image directory. After publishing, the script
+  commits just the live image changes locally. Review and push that commit
+  yourself.
+- Deploy finds live changes by comparing against the deployed commit, read
+  from `<site>.image-commit` beside the web root or, on the first run, the
+  build tag on the home page. If there is no tag, or the marker names a
+  commit this checkout lacks, run
+  `DEPLOYED_COMMIT=<last-live-UI-hash> npm run deploy-ui`, which overrides
+  both. If both sides changed a file differently, reconcile the listed
+  files before retrying.
+- `scripts/deploy-images.mjs` and its test are shared verbatim by every
+  Next.js repo in `~/projects`. Change them in one repo and copy them to
+  the rest.
 - `npm run fix` after any code change runs prettier, lint, `tsc`, `knip`, the
   API lint/test/build, then e2e. Add `-- --skip-e2e` for a quick pass.
 - `knip` covers both workspaces (`.` and `api`). If a dependency or script is

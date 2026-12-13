@@ -34,6 +34,7 @@ function fix {
   done
 
   npm run pretty-fix
+  node --test scripts/*.test.mjs
   MY_ENV=development next lint --fix $lint_dirs
   npx tsc
   # One run covers both the site and api/ — see the workspaces in knip.json.
@@ -261,8 +262,7 @@ function deploy-api {
   wait-for-api "$prod_port"
 }
 
-# Build the static frontend on the Pi 5, sync live user-uploaded images, and
-# swap the bundle into place; require_pi guards the local rm -rf / mv.
+# Read live images after the slow build to include uploads made during it.
 function deploy-ui {
   # Same root-deps guard as deploy-api: validate-env needs @next/env, and
   # build-prod's own `npm i` happens after this point.
@@ -270,10 +270,7 @@ function deploy-ui {
   validate-env production
   require_pi
   npm run build-prod
-  npm run grab-images-prod
-  website_location="/home/ecarlson10/webapps/$PRODUCTION_WEBSITE"
-  rm -rf "$website_location"
-  mv out "$website_location"
+  node scripts/deploy-images.mjs "/home/ecarlson10/webapps/$PRODUCTION_WEBSITE"
   git status
 }
 
@@ -324,15 +321,6 @@ function deploy {
   if [ ${#migrations[@]} -gt 0 ]; then deploy-db "${migrations[@]}"; fi
   if $do_api; then deploy-api; fi
   if $do_ui;  then deploy-ui;  fi
-}
-
-function grab-images-prod {
-  src="/home/ecarlson10/webapps/$PRODUCTION_WEBSITE/images"
-  if [ ! -d "$src" ]; then
-    echo "grab-images-prod: $src not found, skipping image sync." >&2
-    return 0
-  fi
-  rsync -aE --delete "$src/" /home/ecarlson10/projects/$PRODUCTION_WEBSITE/public/images
 }
 
 "$@"
