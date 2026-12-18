@@ -99,7 +99,7 @@ function resolve(files, specs, { ranges = false } = {}) {
         ? numberOf(file) >= Number(from) && numberOf(file) <= Number(to)
         : numberOf(file) === Number(from),
     );
-    if (!matches.length) fail(`no migration matching ${DIR}/${spec}_*.sql`);
+    if (!matches.length) fail(`no migration matching '${spec}'.`);
     if (!to && matches.length > 1) {
       fail(`${spec} matches ${matches.join(" and ")}. Renumber the new one.`);
     }
@@ -176,23 +176,40 @@ function check() {
       "you completed it by hand, `npm run migrations-mark <number>`.",
     );
   }
-  if (pending.length) {
-    const run = files.filter(
-      (file) => named.includes(file) || pending.includes(file),
+  // Only a migration this script ran itself proves that higher numbers are new.
+  // Below it, or with none yet, a pending one may have run before tracking
+  // began. Rerunning that on live tables could destroy data, so never print a
+  // command that would.
+  const lastRun = Math.max(
+    0,
+    ...[...rows]
+      .filter(([, row]) => !row.marked)
+      .map(([file]) => numberOf(file)),
+  );
+  const unclear = pending.filter(
+    (file) => numberOf(file) < lastRun || !lastRun,
+  );
+  const fresh = pending.filter((file) => !unclear.includes(file));
+  if (unclear.length) {
+    lines.push(
+      "",
+      "Not recorded, but may have run before migrations were tracked:",
+      ...unclear.map((file) => `  ${file}`),
+      "Check production for the tables or columns each one changes. Then:",
+      "  Already there:             npm run migrations-mark <numbers>",
+      "  Missing, or a new site:    npm run deploy-db <numbers>",
     );
-    const runFirst = `To run them first:    npm run deploy ${[...prefixes(run), ...targets].join(" ")}`;
-    const markRan = `If they already ran:  npm run migrations-mark ${prefixes(pending).join(" ")}`;
-    lines.push("", "Pending:", ...pending.map((file) => `  ${file}`));
-    // With no history, old migrations look pending too. Rerunning those on live
-    // tables could destroy data, so don't offer the command that would.
-    if (rows.size) lines.push(runFirst, markRan);
-    else {
-      lines.push(
-        `Nothing is recorded for ${app} yet, so this includes any that ran before`,
-        "migrations were tracked. Mark those first. Don't rerun them.",
-        markRan,
-      );
-    }
+  }
+  if (fresh.length) {
+    const run = files.filter(
+      (file) => named.includes(file) || fresh.includes(file),
+    );
+    lines.push(
+      "",
+      "Pending:",
+      ...fresh.map((file) => `  ${file}`),
+      `To run them first:  npm run deploy ${[...prefixes(run), ...targets].join(" ")}`,
+    );
   }
   lines.push(
     "",
@@ -246,7 +263,22 @@ function mark() {
   }
 }
 
-const commands = { status, check, apply, mark };
+// Forgets a record, so the migration counts as pending again: for one marked by
+// mistake or rolled back by hand. Looks in the records, not the directory, so
+// it also clears one whose file is gone.
+function unmark() {
+  if (!args.length) fail("name the migrations to unmark, e.g. 010 011.");
+  const rows = recorded();
+  for (const file of resolve([...rows.keys()], args)) {
+    query(
+      `DELETE FROM schema_migrations
+       WHERE app = ${quote(app)} AND filename = ${quote(file)}`,
+    );
+    console.log(`No longer recorded: ${file}`);
+  }
+}
+
+const commands = { status, check, apply, mark, unmark };
 if (!Object.hasOwn(commands, command)) fail(`unknown command '${command}'.`);
 try {
   commands[command]();

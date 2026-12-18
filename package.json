@@ -17,6 +17,7 @@
     "deploy-staging": "./scripts.sh deploy-staging",
     "migrations": "./scripts.sh migrations",
     "migrations-mark": "./scripts.sh migrations-mark",
+    "migrations-unmark": "./scripts.sh migrations-unmark",
     "e2e": "./scripts.sh e2e",
     "e2e-debug": "playwright test --ui"
   },

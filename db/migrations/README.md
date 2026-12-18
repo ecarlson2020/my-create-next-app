@@ -29,6 +29,9 @@ lists what is applied, pending or unfinished.
 Once a migration has run in production, don't edit, rename or renumber it. Add a
 new one instead.
 
+If you roll one back by hand, run `npm run migrations-unmark 010` afterwards so
+it counts as pending again.
+
 ## Running Migrations Locally
 
 Migrations are automatically executed when the MySQL container starts.

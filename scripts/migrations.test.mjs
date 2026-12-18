@@ -35,6 +35,8 @@ if (at === -1) {
     rows[app + "/" + file] = [file, sum, commit, marked ? "2026-01-02 03:04" : "", marked ? "1" : "0"];
   } else if (sql.startsWith("UPDATE")) {
     rows[values.join("/")][3] = "2026-01-02 03:04";
+  } else if (sql.startsWith("DELETE")) {
+    delete rows[values.join("/")];
   } else if (sql.startsWith("SELECT")) {
     const app = sql.match(/app = '([^']*)'/)[1];
     for (const [key, row] of Object.entries(rows))
@@ -143,22 +145,46 @@ test("marking leaves the record of a real run alone", (t) => {
 
 test("check blocks on pending migrations the deploy doesn't name", (t) => {
   const { run } = setup(t);
-  run("mark", "001");
+  run("apply", "001");
   const blocked = run("check", "003", "api");
   assert.ok(!blocked.ok);
   assert.match(blocked.output, /Pending:\n +002_b\.sql\n/);
   assert.match(blocked.output, /npm run deploy 002 003 api\n/);
-  assert.match(blocked.output, /migrations-mark 002\n/);
   assert.ok(run("check", "002", "003", "api", "ui").ok);
 });
 
-test("with nothing recorded, check doesn't suggest running old ones", (t) => {
-  const { run } = setup(t);
-  const { ok, output } = run("check", "api", "ui");
-  assert.ok(!ok);
-  assert.match(output, /Nothing is recorded for site yet/);
-  assert.match(output, /migrations-mark 001 002 003\n/);
-  assert.doesNotMatch(output, /npm run deploy 001/);
+test("check never offers to run ones that may predate tracking", (t) => {
+  const { run } = setup(t, ["001_a", "002_b", "003_c", "004_d"]);
+  const offered = /npm run deploy \d/;
+  const unclear = /may have run before[^\n]*\n +001_a\.sql\n +002_b\.sql\n/;
+  const none = run("check", "api", "ui");
+  assert.ok(!none.ok);
+  assert.match(none.output, unclear);
+  assert.doesNotMatch(none.output, offered);
+
+  run("mark", "001");
+  assert.doesNotMatch(run("check", "api").output, offered);
+  run("unmark", "001");
+
+  run("apply", "003");
+  const { output } = run("check", "api");
+  assert.match(output, unclear);
+  assert.match(output, /Pending:\n +004_d\.sql\n.*npm run deploy 004 api\n/);
+});
+
+test("unmark makes a migration pending again", (t) => {
+  const { run, ran, remove } = setup(t);
+  run("mark", "001-003");
+  assert.ok(run("unmark", "002").ok);
+  assert.match(run("status").output, /PENDING +002_b/);
+  assert.ok(run("apply", "002").ok);
+  assert.deepEqual(ran(), ["002_b"]);
+
+  remove("003_c");
+  assert.ok(run("unmark", "003").ok);
+  assert.doesNotMatch(run("status").output, /003_c/);
+  assert.ok(!run("unmark", "003").ok);
+  assert.match(run("unmark", "001-002").output, /unknown migration/);
 });
 
 test("status notes edited and renamed files", (t) => {

@@ -175,6 +175,12 @@ function migrations-mark {
   run-migrations-script mark "$@"
 }
 
+# Forget that migrations ran, so they count as pending again: for ones marked
+# by mistake or rolled back by hand. It doesn't undo their SQL.
+function migrations-unmark {
+  run-migrations-script unmark "$@"
+}
+
 # Apply the given migrations IN ORDER, before the new API starts, so it never
 # queries columns/tables that don't exist yet. e.g. `npm run deploy-db 010 011`
 # runs db/migrations/010_*.sql then 011_*.sql.
@@ -307,6 +313,7 @@ function deploy-staging {
 # A deploy that includes the api stops before doing anything if production is
 # missing a migration that isn't named. SKIP_MIGRATION_CHECK=1 overrides, for a
 # migration that has to run after the new API, such as dropping a column.
+# Running deploy-api directly skips the check.
 #
 # Examples:
 #   npm run deploy            -> api + ui

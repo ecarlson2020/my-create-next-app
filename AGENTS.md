@@ -173,12 +173,15 @@ same way. So:
   files before retrying.
 - On the Pi, `npm run deploy 030 api ui` runs migration 030, then deploys.
   Each run is recorded in production's `schema_migrations` table, and
-  `npm run migrations` lists what is applied, pending or unfinished. A deploy
-  that includes the API stops if a migration it doesn't name hasn't run.
-  `SKIP_MIGRATION_CHECK=1` overrides that for a migration that must wait for
-  the new API, such as dropping a column.
+  `npm run migrations` lists what is applied, pending or unfinished.
+- `npm run deploy` stops if it includes the API and a migration it doesn't
+  name hasn't run. `SKIP_MIGRATION_CHECK=1` overrides that for a migration
+  that must wait for the new API, such as dropping a column. Running
+  `npm run deploy-api` directly doesn't check.
 - `npm run migrations-mark 001-009` records migrations as applied without
-  running them. Use it only for ones known to have run.
+  running them. Use it only for ones known to have run. After rolling one
+  back by hand or marking one by mistake, `npm run migrations-unmark 009`
+  makes it pending again. It doesn't undo the SQL.
 - `scripts/deploy-images.mjs`, `scripts/migrations.mjs` and their tests are
   shared verbatim by every Next.js repo in `~/projects`. Change them in one
   repo and copy them to the rest.
