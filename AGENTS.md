@@ -171,9 +171,17 @@ same way. So:
   `DEPLOYED_COMMIT=<last-live-UI-hash> npm run deploy-ui`, which overrides
   both. If both sides changed a file differently, reconcile the listed
   files before retrying.
-- `scripts/deploy-images.mjs` and its test are shared verbatim by every
-  Next.js repo in `~/projects`. Change them in one repo and copy them to
-  the rest.
+- On the Pi, `npm run deploy 030 api ui` runs migration 030, then deploys.
+  Each run is recorded in production's `schema_migrations` table, and
+  `npm run migrations` lists what is applied, pending or unfinished. A deploy
+  that includes the API stops if a migration it doesn't name hasn't run.
+  `SKIP_MIGRATION_CHECK=1` overrides that for a migration that must wait for
+  the new API, such as dropping a column.
+- `npm run migrations-mark 001-009` records migrations as applied without
+  running them. Use it only for ones known to have run.
+- `scripts/deploy-images.mjs`, `scripts/migrations.mjs` and their tests are
+  shared verbatim by every Next.js repo in `~/projects`. Change them in one
+  repo and copy them to the rest.
 - `npm run fix` after any code change runs prettier, lint, `tsc`, `knip`, the
   API lint/test/build, then e2e. Add `-- --skip-e2e` for a quick pass.
 - `knip` covers both workspaces (`.` and `api`). If a dependency or script is

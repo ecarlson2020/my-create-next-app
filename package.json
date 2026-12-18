@@ -15,6 +15,8 @@
     "deploy-api": "./scripts.sh deploy-api",
     "deploy-ui": "./scripts.sh deploy-ui",
     "deploy-staging": "./scripts.sh deploy-staging",
+    "migrations": "./scripts.sh migrations",
+    "migrations-mark": "./scripts.sh migrations-mark",
     "e2e": "./scripts.sh e2e",
     "e2e-debug": "playwright test --ui"
   },

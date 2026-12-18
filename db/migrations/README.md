@@ -20,7 +20,16 @@ Where:
 3. Write your SQL migration code
 4. Test locally using Docker before committing
 
-## Running Migrations
+## Running Migrations in Production
+
+On the Pi, `npm run deploy-db 010` (or `npm run deploy 010 api ui`) runs a
+migration and records it in the `schema_migrations` table. `npm run migrations`
+lists what is applied, pending or unfinished.
+
+Once a migration has run in production, don't edit, rename or renumber it. Add a
+new one instead.
+
+## Running Migrations Locally
 
 Migrations are automatically executed when the MySQL container starts.
 They run in alphabetical/numerical order.

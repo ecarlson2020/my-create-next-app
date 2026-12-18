@@ -2,6 +2,7 @@
 set -e
 
 PRODUCTION_WEBSITE=something
+PRODUCTION_DB=evroca_db
 
 pretty='"src/**/*.{js,jsx,ts,tsx}" "shared/**/*.{js,jsx,ts,tsx}" "api/src/**/*.{js,jsx,ts,tsx}" "e2e/**/*.{js,jsx,ts,tsx}" "*.{js,jsx,ts,tsx}"'
 
@@ -155,20 +156,30 @@ function require_pi {
 # independently runnable, with `deploy` as a dispatcher (see below). The parts
 # automate the checklist the old up → down flow used to require by hand.
 
+# Migrations run on production are recorded in its schema_migrations table. See
+# scripts/migrations.mjs. Prod DB credentials mirror api/src/utils/coreUtils.ts.
+function run-migrations-script {
+  require_pi
+  DB_PASSWORD="$(cat /home/ecarlson10/pw/0)" node scripts/migrations.mjs \
+    "$1" "$PRODUCTION_WEBSITE" "$PRODUCTION_DB" "${@:2}"
+}
+
+# List every migration as applied, pending or unfinished.
+function migrations {
+  run-migrations-script status
+}
+
+# Record migrations as applied without running them, for ones that ran before
+# they were tracked or were finished by hand: `npm run migrations-mark 001-009`.
+function migrations-mark {
+  run-migrations-script mark "$@"
+}
+
 # Apply the given migrations IN ORDER, before the new API starts, so it never
 # queries columns/tables that don't exist yet. e.g. `npm run deploy-db 010 011`
-# runs db/migrations/010_*.sql then 011_*.sql. Prod DB credentials mirror
-# api/src/utils/coreUtils.ts.
+# runs db/migrations/010_*.sql then 011_*.sql.
 function deploy-db {
-  for num in "$@"; do
-    migration=$(ls db/migrations/${num}_*.sql 2>/dev/null | head -1)
-    if [ -z "$migration" ]; then
-      echo "Error: no migration matching db/migrations/${num}_*.sql" >&2
-      exit 1
-    fi
-    echo "→ Applying migration: $migration"
-    mysql -u evroca_user -p"$(cat /home/ecarlson10/pw/0)" evroca_db < "$migration"
-  done
+  run-migrations-script apply "$@"
 }
 
 # The API port lives in api/scripts.sh, but not always the same way: some repos
@@ -293,6 +304,10 @@ function deploy-staging {
 # they were typed. deploy-api now blocks until the API is confirmed listening, so
 # a failed api deploy aborts before the ui swap rather than overlapping it.
 #
+# A deploy that includes the api stops before doing anything if production is
+# missing a migration that isn't named. SKIP_MIGRATION_CHECK=1 overrides, for a
+# migration that has to run after the new API, such as dropping a column.
+#
 # Examples:
 #   npm run deploy            -> api + ui
 #   npm run deploy api ui     -> api + ui
@@ -300,11 +315,7 @@ function deploy-staging {
 #   npm run deploy 010 api    -> migration 010, then api (no ui)
 #   npm run deploy ui         -> ui only
 function deploy {
-  if [ $# -eq 0 ]; then
-    deploy-api
-    deploy-ui
-    return
-  fi
+  if [ $# -eq 0 ]; then set -- api ui; fi
 
   migrations=()
   do_api=false
@@ -318,6 +329,9 @@ function deploy {
     esac
   done
 
+  if $do_api && [ "${SKIP_MIGRATION_CHECK:-}" != "1" ]; then
+    run-migrations-script check "$@"
+  fi
   if [ ${#migrations[@]} -gt 0 ]; then deploy-db "${migrations[@]}"; fi
   if $do_api; then deploy-api; fi
   if $do_ui;  then deploy-ui;  fi
