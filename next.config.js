@@ -4,8 +4,7 @@
 // Fail the build here rather than shipping that, and rather than putting a throw
 // in `sharedConstants` itself where it would run in the browser.
 //
-// Every command in scripts.sh sets MY_ENV inline, including the `next lint` ones
-// — this file is loaded by lint too, not just by builds.
+// Every command in scripts.sh that runs Next sets MY_ENV inline.
 const MY_ENV_MODES = ["development", "staging", "production", "test"];
 
 if (!MY_ENV_MODES.includes(process.env.MY_ENV)) {
@@ -19,10 +18,12 @@ if (!MY_ENV_MODES.includes(process.env.MY_ENV)) {
 
 module.exports = {
   output: "export",
-  // Isolate the dev server's build dir from production builds. `next dev`
-  // (MY_ENV=development) and `next build` (staging/production) otherwise share
-  // .next; a build run while `npm run ui` is up overwrites files the live dev
-  // server holds open, and every request 500s until .next is wiped.
+  // AGENTS.md is maintained by hand: stop `next dev` from appending to it.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  // Keep the dev server's files apart from production builds, so a build run
+  // while `npm run ui` is up can't overwrite files the dev server holds open.
+  // Next 16 also does this by default (dev output goes in a dev/ subdirectory).
   distDir: process.env.MY_ENV === "development" ? ".next-dev" : ".next",
   env: {
     MY_ENV: process.env.MY_ENV,

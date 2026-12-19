@@ -22,12 +22,12 @@
     "e2e-debug": "playwright test --ui"
   },
   "dependencies": {
-    "next": "^15.5.28",
+    "next": "^16.5.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@next/env": "^15.5.4",
+    "@next/env": "^16.5.3",
     "@playwright/test": "^1.59.1",
     "@types/node": "20.17.6",
     "@types/react": "19.2.2",

@@ -6,18 +6,24 @@ PRODUCTION_DB=evroca_db
 
 pretty='"src/**/*.{js,jsx,ts,tsx}" "shared/**/*.{js,jsx,ts,tsx}" "api/src/**/*.{js,jsx,ts,tsx}" "e2e/**/*.{js,jsx,ts,tsx}" "*.{js,jsx,ts,tsx}"'
 
-lint_dirs="--dir src --dir e2e"
+lint_dirs="src e2e"
 
 # Short hash of the currently checked-out commit, baked into the build so the
 # UI can display which commit is deployed. "unknown" if git is unavailable.
 GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
 export GIT_COMMIT
 
-# `next lint` loads next.config.js, which now refuses to run without a valid
-# MY_ENV. Linting is static analysis rather than a build, so the mode is
-# arbitrary — but it has to be set, same as every other command here.
+# Next 16 removed `next lint`, so ESLint runs directly. ESLint 9 reads
+# .eslintrc.js only with ESLINT_USE_FLAT_CONFIG=false, and lints only .js files
+# unless told otherwise. Keep eslint-config-next on 15: version 16 is flat-config
+# only and crashes when an .eslintrc.js extends it.
+function run-eslint {
+  ESLINT_USE_FLAT_CONFIG=false eslint \
+    --ext .js,.mjs,.cjs,.jsx,.ts,.mts,.cts,.tsx "$@" $lint_dirs
+}
+
 function lint {
-  MY_ENV=development next lint --max-warnings 0 $lint_dirs
+  run-eslint --max-warnings 0
 }
 
 # `npm run fix -- --skip-e2e` runs everything except the Playwright suite.
@@ -36,7 +42,7 @@ function fix {
 
   npm run pretty-fix
   node --test scripts/*.test.mjs
-  MY_ENV=development next lint --fix $lint_dirs
+  run-eslint --fix
   npx tsc
   # One run covers both the site and api/ — see the workspaces in knip.json.
   npx knip
