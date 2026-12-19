@@ -1,10 +1,10 @@
 {
   "browserslist": [
-    "chrome 64",
+    "chrome 71",
     "edge 79",
     "firefox 67",
-    "opera 51",
-    "safari 12"
+    "opera 58",
+    "safari 12.1"
   ],
   "scripts": {
     "lint": "./scripts.sh lint",
