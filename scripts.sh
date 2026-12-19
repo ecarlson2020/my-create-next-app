@@ -43,6 +43,9 @@ function fix {
   npm run pretty-fix
   node --test scripts/*.test.mjs
   run-eslint --fix
+  # Writes the gitignored next-env.d.ts, which tsc needs for CSS module types.
+  # `next lint` used to do this.
+  MY_ENV=development next typegen
   npx tsc
   # One run covers both the site and api/ — see the workspaces in knip.json.
   npx knip
